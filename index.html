@@ -322,4 +322,209 @@
         </span>
       </div>
 
-      <div id="news-list" aria-live="polite
+      <div id="news-list" aria-live="polite">
+        <p>Loading the latest technology news...</p>
+      </div>
+
+      <div class="news-footer" id="news-updated">
+        Latest technology headlines
+      </div>
+
+    </section>
+
+  </div>
+
+  <script>
+    async function loadCves() {
+      const list = document.getElementById("cve-list");
+      const status = document.getElementById("cve-status");
+      const updated = document.getElementById("cve-updated");
+
+      const cveUrl =
+        "https://lillis-cve-feed.dlillis.workers.dev/cves.json";
+
+      try {
+        const response = await fetch(cveUrl, {
+          cache: "no-store"
+        });
+
+        if (!response.ok) {
+          throw new Error("CVE service returned an error");
+        }
+
+        const data = await response.json();
+        const items = Array.isArray(data.items) ? data.items : [];
+
+        list.replaceChildren();
+
+        if (items.length === 0) {
+          const empty = document.createElement("p");
+          empty.className = "news-description";
+          empty.textContent =
+            "No critical CVEs (> 9.0) reported recently.";
+          list.append(empty);
+          status.textContent = "All clear";
+        } else {
+          items.forEach(item => {
+            const article = document.createElement("article");
+            article.className = "news-item";
+
+            let cveLinkUrl;
+            try {
+              cveLinkUrl = new URL(item.url);
+              if (!["https:", "http:"].includes(cveLinkUrl.protocol)) {
+                return;
+              }
+            } catch {
+              return;
+            }
+
+            const link = document.createElement("a");
+            link.href = cveLinkUrl.href;
+            link.target = "_blank";
+            link.rel = "noopener noreferrer";
+            link.textContent = item.id || "Unknown CVE";
+
+            const badge = document.createElement("span");
+            badge.className = "cvss-badge";
+            badge.textContent = "CVSS " + item.score;
+            link.append(badge);
+
+            const meta = document.createElement("div");
+            meta.className = "news-meta";
+            const parsedDate = item.published ? new Date(item.published) : null;
+            meta.textContent =
+              parsedDate && !isNaN(parsedDate)
+                ? "Published: " + parsedDate.toLocaleDateString("en-IE")
+                : "Date unavailable";
+
+            article.append(link, meta);
+
+            if (item.summary) {
+              const desc = document.createElement("div");
+              desc.className = "news-description";
+              desc.textContent = item.summary;
+              article.append(desc);
+            }
+
+            list.append(article);
+          });
+
+          status.textContent =
+            list.children.length +
+            (list.children.length === 1 ? " critical alert" : " critical alerts");
+        }
+
+        const checkedDate = data.lastChecked ? new Date(data.lastChecked) : null;
+        updated.textContent =
+          checkedDate && !isNaN(checkedDate)
+            ? "Feed checked: " + checkedDate.toLocaleString("en-IE")
+            : "Showing all CVEs with CVSS > 9.0";
+
+      } catch (error) {
+        console.error("CVE feed error:", error);
+        list.textContent =
+          "Security alerts are temporarily unavailable. Please check back shortly.";
+        status.textContent = "Feed unavailable";
+      }
+    }
+
+    async function loadNews() {
+      const list = document.getElementById("news-list");
+      const status = document.getElementById("news-status");
+      const updated = document.getElementById("news-updated");
+
+      const workerUrl =
+        "https://lillis-tech-news.dlillis.workers.dev/news.json";
+
+      try {
+        const response = await fetch(workerUrl, {
+          cache: "no-store"
+        });
+
+        if (!response.ok) {
+          throw new Error("News service returned an error");
+        }
+
+        const data = await response.json();
+
+        if (!Array.isArray(data.headlines) || data.headlines.length === 0) {
+          throw new Error("No headlines available");
+        }
+
+        list.replaceChildren();
+
+        data.headlines.slice(0, 15).forEach(item => {
+          const article = document.createElement("article");
+          article.className = "news-item";
+
+          let articleUrl;
+
+          try {
+            articleUrl = new URL(item.link);
+
+            if (!["https:", "http:"].includes(articleUrl.protocol)) {
+              return;
+            }
+          } catch {
+            return;
+          }
+
+          const link = document.createElement("a");
+          link.href = articleUrl.href;
+          link.target = "_blank";
+          link.rel = "noopener noreferrer";
+          link.textContent = item.title || "Untitled article";
+
+          const meta = document.createElement("div");
+          meta.className = "news-meta";
+
+          const parsedDate = item.date ? new Date(item.date) : null;
+          const date = parsedDate && !isNaN(parsedDate)
+            ? parsedDate.toLocaleDateString("en-IE")
+            : "Date unavailable";
+
+          meta.textContent =
+            (item.source || "Technology news") + " · " + date;
+
+          article.append(link, meta);
+
+          if (item.description) {
+            const description = document.createElement("div");
+            description.className = "news-description";
+            description.textContent = item.description;
+            article.append(description);
+          }
+
+          list.append(article);
+        });
+
+        if (!list.children.length) {
+          throw new Error("No valid article links received");
+        }
+
+        status.textContent = list.children.length + " latest headlines";
+
+        const updatedDate = data.updated ? new Date(data.updated) : null;
+
+        updated.textContent =
+          updatedDate && !isNaN(updatedDate)
+            ? "Feed refreshed: " + updatedDate.toLocaleString("en-IE")
+            : "Latest technology headlines";
+
+      } catch (error) {
+        console.error("News feed error:", error);
+
+        list.textContent =
+          "Technology news is temporarily unavailable. Please check back shortly.";
+
+        status.textContent = "Feed unavailable";
+      }
+    }
+
+    loadCves();
+    loadNews();
+  </script>
+
+</body>
+</html>
